@@ -11,13 +11,20 @@ nonisolated final class LiveAudioIO: @unchecked Sendable {
     private let lock = NSLock()
     private var scheduledBuffers = 0
     private var generation = 0
+    private var configurationObserver: NSObjectProtocol?
+
+    deinit {
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+    }
 
     var isPlaying: Bool {
         lock.lock(); defer { lock.unlock() }
         return scheduledBuffers > 0
     }
 
-    func start(onInput: @escaping @Sendable ([Float]) -> Void) throws {
+    /// `onInterruption` runs on the main queue when the microphone or speaker
+    /// changed and stopped the engine.
+    func start(onInterruption: @escaping @Sendable () -> Void, onInput: @escaping @Sendable ([Float]) -> Void) throws {
         let input = engine.inputNode
         try? input.setVoiceProcessingEnabled(true)
         let inputFormat = input.outputFormat(forBus: 0)
@@ -27,7 +34,7 @@ nonisolated final class LiveAudioIO: @unchecked Sendable {
         converter.downmix = true
         let ratio = format.sampleRate / inputFormat.sampleRate
         let outputFormat = format
-        input.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { buffer, _ in
+        let onBuffer: AVAudioNodeTapBlock = { buffer, _ in
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio + 64)
             guard let converted = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else { return }
             var consumed = false
@@ -41,6 +48,11 @@ nonisolated final class LiveAudioIO: @unchecked Sendable {
             guard error == nil, let channel = converted.floatChannelData?[0], converted.frameLength > 0 else { return }
             onInput(Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength))))
         }
+        do {
+            try input.installTapOrThrow(bufferSize: 2048, format: inputFormat, block: onBuffer)
+        } catch {
+            throw AudioCaptureError.inputChanged
+        }
 
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
@@ -52,6 +64,16 @@ nonisolated final class LiveAudioIO: @unchecked Sendable {
             throw AudioCaptureError.engineFailed(error.localizedDescription)
         }
         player.play()
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            // Voice processing can change the setup while it starts; only an
+            // engine that stays stopped has lost its device.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                guard let self, !self.engine.isRunning else { return }
+                onInterruption()
+            }
+        }
     }
 
     /// Queue 24 kHz mono samples for playback.
@@ -163,12 +185,14 @@ final class LiveAgentSession {
 
     private func startAudio() {
         do {
-            try audio.start { [weak self] samples in
+            try audio.start(onInterruption: { [weak self] in
+                DispatchQueue.main.async { self?.finish(AudioCaptureError.inputChanged) }
+            }, onInput: { [weak self] samples in
                 let data = AudioCoding.pcm16Data(from: samples)
                 DispatchQueue.main.async {
                     self?.send(LiveProtocol.inputAudio(data))
                 }
-            }
+            })
         } catch {
             finish(error)
             return

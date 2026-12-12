@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import AppKit
+import AVFoundation
 @testable import TinyAI
 
 @MainActor
@@ -324,6 +325,36 @@ struct AudioCodingTests {
     @Test func rmsLevel() {
         #expect(AudioCoding.rmsLevel([]) == 0)
         #expect(abs(AudioCoding.rmsLevel([0.5, -0.5]) - 0.5) < 0.0001)
+    }
+}
+
+struct AudioCaptureTests {
+    @Test func engineIsReplacedWhenTheMicrophoneChanges() {
+        let builtIn = InputDeviceSignature(deviceID: 1, sampleRate: 48_000, channelCount: 1)
+        let headset = InputDeviceSignature(deviceID: 2, sampleRate: 24_000, channelCount: 1)
+        var newRate = builtIn
+        newRate.sampleRate = 44_100
+        #expect(!AudioCapture.mustReplaceEngine(preparedFor: nil, current: builtIn))
+        #expect(!AudioCapture.mustReplaceEngine(preparedFor: builtIn, current: builtIn))
+        #expect(AudioCapture.mustReplaceEngine(preparedFor: builtIn, current: headset))
+        #expect(AudioCapture.mustReplaceEngine(preparedFor: builtIn, current: newRate))
+        #expect(AudioCapture.mustReplaceEngine(preparedFor: builtIn, current: nil))
+    }
+
+    /// A refused tap used to raise an Objective-C exception and quit the app.
+    /// Offline rendering keeps this test away from the microphone.
+    @Test func refusedTapThrowsInsteadOfCrashing() throws {
+        guard #available(macOS 27.0, *) else { return }
+        let engine = AVAudioEngine()
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        try player.installTapOrThrow(bufferSize: 2048, format: format) { _, _ in }
+        #expect(throws: (any Error).self) {
+            try player.installTapOrThrow(bufferSize: 2048, format: format) { _, _ in }
+        }
     }
 }
 

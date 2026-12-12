@@ -340,11 +340,16 @@ final class VoiceCoordinator: ObservableObject {
         }
 
         let capture = self.capture(sampleRate: sampleRate)
+        capture.onInterruption = { [weak self, weak capture] error in
+            DispatchQueue.main.async {
+                guard let self, let capture, self.capture === capture else { return }
+                self.recordingInterrupted(error)
+            }
+        }
         do {
             try capture.start(onSamples: feed)
         } catch {
-            cleanUpRecording()
-            fail(error)
+            abandonRecording(error)
             return
         }
         self.capture = capture
@@ -367,6 +372,26 @@ final class VoiceCoordinator: ObservableObject {
         }
     }
 
+    /// The microphone went away and no other one could take over: transcribe
+    /// what was said so far, or say why there is nothing.
+    private func recordingInterrupted(_ error: Error) {
+        guard case .recording = state, let capture else { return }
+        if capture.recordedDuration < Self.minimumRecordingDuration {
+            abandonRecording(error)
+        } else {
+            stopRecording()
+        }
+    }
+
+    private func abandonRecording(_ error: Error) {
+        localRecording?.cancel()
+        realtime?.cancel()
+        fail(error)
+    }
+
+    /// Very short presses are accidental.
+    private static let minimumRecordingDuration: TimeInterval = 0.25
+
     private func stopRecording() {
         guard case .recording(let trigger) = state, let capture else { return }
         let samples = capture.stop()
@@ -377,8 +402,7 @@ final class VoiceCoordinator: ObservableObject {
         interpreter = nil
         playSound("Pop")
 
-        // Very short presses are accidental; drop them quietly.
-        if Double(samples.count) / Double(sampleRate) < 0.25 {
+        if Double(samples.count) / Double(sampleRate) < Self.minimumRecordingDuration {
             cancel()
             return
         }

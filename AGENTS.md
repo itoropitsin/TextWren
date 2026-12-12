@@ -71,6 +71,9 @@ zsh scripts/test_build_and_install.sh
 - **Do not use AppKit's HTML importer** (`NSAttributedString(html:)` and similar). It crashes on
   macOS 27 for HTML with links. Use `RichTextHTMLParser` and `RichTextHTMLSanitizer` in
   `RichTextPayload.swift`.
+- **Never call `installTap` directly.** When the microphone changed since the engine was set up, it
+  raises an Objective-C exception that Swift can't catch, and the app quits. Use `installTapOrThrow`
+  in `AudioCapture.swift`, and replace the `AVAudioEngine` after a device change.
 - **Keep `FirstMouseHostingView` concrete.** A generic `NSHostingView` subclass crashes the Swift 6.3
   Release optimizer.
 - **Tests must not touch the user's settings.** Use `TinyAIRuntime.userDefaults` and check
