@@ -210,7 +210,7 @@ TextWren supports a fixed set of models, each with the reasoning levels its prov
 
 | Provider | Models |
 | --- | --- |
-| OpenAI | GPT-6 Luna, GPT-6 Sol, GPT-6 Astra, GPT-5.6 Luna, GPT-5.6 Terra, GPT-5.6 Sol, GPT-5.5 |
+| OpenAI | GPT-6.1 Terra, GPT-6.1 Sol, GPT-6 Luna, GPT-6 Sol, GPT-6 Astra, GPT-5.6 Luna, GPT-5.6 Terra, GPT-5.6 Sol, GPT-5.5 |
 | Google Gemini | Gemini 3.8 Flash, Gemini 3.5 Flash-Lite, Gemini 3.1 Pro |
 | On-device | Qwen3.5 4B (2.7 GB download, about 3 GB RAM while loaded) |
 
