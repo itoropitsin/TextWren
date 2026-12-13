@@ -953,6 +953,14 @@ struct ModelCatalogTests {
         let astra = ModelCatalog.resolve(LLMModel(provider: .openAI, name: "gpt-6-astra", reasoningEffort: ReasoningEffort.none))
         #expect(astra.reasoningEffort == .medium)
 
+        // The newer models the API rejects `none` for behave the same way.
+        for name in ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"] {
+            let resolved = ModelCatalog.resolve(LLMModel(provider: .openAI, name: name, reasoningEffort: ReasoningEffort.none))
+            #expect(resolved.name == name)
+            #expect(resolved.reasoningEffort == .medium)
+            #expect(ModelCatalog.resolve(LLMModel(provider: .openAI, name: name, reasoningEffort: .max)).reasoningEffort == .max)
+        }
+
         // A missing effort takes the model default; a valid one is kept.
         #expect(ModelCatalog.resolve(LLMModel(provider: .gemini, name: "gemini-3.5-flash-lite")).reasoningEffort == .minimal)
         #expect(ModelCatalog.resolve(LLMModel(provider: .openAI, name: "gpt-6-sol", reasoningEffort: .xhigh)).reasoningEffort == .xhigh)

@@ -125,9 +125,16 @@ struct SupportedModel: Identifiable, Hashable {
 
 enum ModelCatalog {
     private static let openAIFullRange: [ReasoningEffort] = [.none, .low, .medium, .high, .xhigh, .max]
+    private static let openAINoNoneRange: [ReasoningEffort] = [.low, .medium, .high, .xhigh, .max]
 
     static let all: [SupportedModel] = [
-        // GPT-6
+        // GPT-6.  The API rejects `none` for the Astra models and for GPT-6.2 Sol.
+        SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6.3-astra"), displayName: "GPT-6.3 Astra",
+                       reasoningEfforts: openAINoNoneRange, defaultReasoningEffort: .medium),
+        SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6.2-astra"), displayName: "GPT-6.2 Astra",
+                       reasoningEfforts: openAINoNoneRange, defaultReasoningEffort: .medium),
+        SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6.2-sol"), displayName: "GPT-6.2 Sol",
+                       reasoningEfforts: openAINoNoneRange, defaultReasoningEffort: .medium),
         SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6.1-terra"), displayName: "GPT-6.1 Terra",
                        reasoningEfforts: openAIFullRange, defaultReasoningEffort: .low),
         SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6.1-sol"), displayName: "GPT-6.1 Sol",
@@ -137,7 +144,7 @@ enum ModelCatalog {
         SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6-sol"), displayName: "GPT-6 Sol",
                        reasoningEfforts: openAIFullRange, defaultReasoningEffort: .medium),
         SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-6-astra"), displayName: "GPT-6 Astra",
-                       reasoningEfforts: [.low, .medium, .high, .xhigh, .max], defaultReasoningEffort: .medium),
+                       reasoningEfforts: openAINoNoneRange, defaultReasoningEffort: .medium),
         // GPT-5
         SupportedModel(model: LLMModel(provider: .openAI, name: "gpt-5.6-luna"), displayName: "GPT-5.6 Luna",
                        reasoningEfforts: openAIFullRange, defaultReasoningEffort: .medium),
