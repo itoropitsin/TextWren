@@ -6,12 +6,31 @@
 //
 
 import XCTest
+import Carbon
 
 func tinyAITestApplication() -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments.append("--ui-testing")
     app.launchEnvironment["TINYAI_TEST_MODE"] = "1"
     return app
+}
+
+extension XCTestCase {
+    /// Typed text and Command shortcuts are synthesized for the active keyboard
+    /// layout. With a non-Latin layout (for example Russian) letters are lost
+    /// and Command+letter does nothing, so switch to the Latin layout for this
+    /// test and put the previous one back afterwards. Call it before launching.
+    func useLatinKeyboardLayout() {
+        func sourceID(_ source: TISInputSource) -> String? {
+            guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return nil }
+            return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
+        }
+        guard let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+              let latin = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+              sourceID(current) != sourceID(latin) else { return }
+        TISSelectInputSource(latin)
+        addTeardownBlock { TISSelectInputSource(current) }
+    }
 }
 
 final class TinyAIUITests: XCTestCase {
@@ -31,6 +50,7 @@ final class TinyAIUITests: XCTestCase {
 
     @MainActor
     func testExample() throws {
+        useLatinKeyboardLayout()
         let app = tinyAITestApplication()
         app.launch()
 
@@ -59,6 +79,7 @@ final class TinyAIUITests: XCTestCase {
 
     @MainActor
     func testTextEditingShortcutsWorkInTestMode() throws {
+        useLatinKeyboardLayout()
         let app = tinyAITestApplication()
         app.launch()
 

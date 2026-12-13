@@ -619,6 +619,10 @@ struct MainTranslationView: View {
             return
         }
 
+        // UI tests have no API key, so a request would only raise an error
+        // alert over the window while a test is typing.
+        guard !TinyAIRuntime.isTestEnvironment else { return }
+
         let html = RichTextConverter.modelHTML(from: sourcePreparedInput)
         processPrimaryText(using: normalized, html: html)
         processSecondaryText(using: normalized, html: html)
